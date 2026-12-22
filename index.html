@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14263a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Entreno">
+  <meta name="description" content="Diario personal de entrenamiento, cardio, comidas y peso.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <title>Mi diario de entrenamiento</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --card: #fff;
+      --ink: #14263a;
+      --mute: #53667a;
+      --line: #c5d1dd;
+      --acc: #1d5fd1;
+      --on: #fff;
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f1b29;
+        --card: #182838;
+        --ink: #e8eff7;
+        --mute: #9db0c4;
+        --line: #34495f;
+        --acc: #7fb0ff;
+        --on: #0f1b29;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f1b29;
+      --card: #182838;
+      --ink: #e8eff7;
+      --mute: #9db0c4;
+      --line: #34495f;
+      --acc: #7fb0ff;
+      --on: #0f1b29;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.45 system-ui, sans-serif;
+    }
+    main { max-width: 620px; margin: auto; padding: 16px; }
+    h1, h2 { margin: 8px 0; }
+    h1 { font-size: 2rem; line-height: 1.1; }
+    h2 { font-size: 1.4rem; }
+    nav { display: flex; gap: 4px; border-bottom: 3px solid var(--ink); margin: 14px 0; }
+    button, input, select {
+      min-width: 0;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    nav button { flex: 1; border: 0; background: none; padding: 10px 2px; }
+    nav button[aria-selected="true"] { border-radius: 6px 6px 0 0; background: var(--ink); color: var(--bg); }
+    .go { width: 100%; margin-top: 10px; border-color: var(--acc); background: var(--acc); color: var(--on); }
+    .ex { margin: 10px 0; border-left: 6px solid var(--acc); padding: 10px; background: var(--card); }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+    label { display: block; margin-top: 8px; }
+    label input, label select { width: 100%; }
+    small, p { color: var(--mute); }
+    li { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); padding: 8px 0; }
+    ul { list-style: none; padding: 0; }
+    details { margin-top: 6px; }
+    summary { cursor: pointer; }
+    #msg { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Mi diario de entrenamiento</h1>
+    <div id="week"></div>
+    <nav id="nav" aria-label="Secciones"></nav>
+    <section id="view"></section>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const ROUTINES = {
+      "Día 1: pecho y tríceps": [
+        "Press de pecho en máquina (o con mancuernas)|3×10-12",
+        "Press inclinado con mancuernas|3×10",
+        "Aperturas en máquina (o con mancuernas)|2×12",
+        "Tríceps en polea (o fondos en banco)|3×12",
+        "Extensión de tríceps sobre la cabeza|2×12"
+      ],
+      "Día 2: espalda y bíceps": [
+        "Jalón al pecho (o pullover con mancuerna)|3×10-12",
+        "Remo sentado (o remo con mancuerna a una mano)|3×10-12",
+        "Remo en máquina (o en banco inclinado con mancuernas)|2×10-12",
+        "Curl de bíceps|3×12",
+        "Curl martillo|2×12"
+      ],
+      "Día 3: piernas y glúteos": [
+        "Prensa de piernas (o sentadilla goblet)|3×10-12",
+        "Peso muerto rumano con mancuernas|3×10",
+        "Extensión de cuádriceps (o zancadas)|2×12",
+        "Curl femoral (o puente de glúteos)|3×10-12",
+        "Abductores (o elevación lateral de pierna tumbado)|2×15",
+        "Elevación de gemelos|3×12-15"
+      ],
+      "Día 4: hombros y abdomen": [
+        "Press de hombro en máquina (o con mancuernas)|3×10-12",
+        "Elevaciones laterales|3×12-15",
+        "Pájaros en máquina (o con mancuernas)|2×12-15",
+        "Plancha (segundos)|3×20-30",
+        "Dead bug|3×10 por lado"
+      ],
+      "Día 5 (opcional): cardio suave": []
+    };
+    const COACHING = {
+      "Press de pecho en máquina": "Asas a la altura del pecho, espalda apoyada. Empuja sin bloquear los codos y vuelve despacio. Con mancuernas: igual, tumbado en un banco.",
+      "Press inclinado con mancuernas": "Banco a unos 30°. Baja las mancuernas a los lados del pecho y súbelas sin arquear la espalda.",
+      "Aperturas en máquina": "Codos algo flexionados. Junta los brazos delante del pecho y ábrelos despacio. Con mancuernas: tumbado, sin bajar más allá de los hombros.",
+      "Tríceps en polea": "Codos pegados al cuerpo. Estira hacia abajo moviendo solo los antebrazos. Fondos: manos en el borde de un banco firme, baja doblando los codos.",
+      "Extensión de tríceps sobre la cabeza": "Sujeta una mancuerna con las dos manos sobre la cabeza. Baja por detrás doblando los codos y estira, sin arquear la espalda.",
+      "Jalón al pecho": "Pecho alto. Lleva la barra a la parte alta del pecho bajando los codos, nunca por detrás de la nuca. Pullover: tumbado, lleva la mancuerna por detrás de la cabeza y vuelve.",
+      "Remo sentado": "Espalda recta. Tira hacia el abdomen juntando los omóplatos. Con mancuerna: una mano y rodilla apoyadas en el banco, sube el codo hacia la cadera.",
+      "Remo en máquina": "Pecho apoyado, tira llevando los codos atrás sin encoger los hombros. Con mancuernas: boca abajo en banco inclinado.",
+      "Curl de bíceps": "Codos quietos junto al cuerpo. Sube el peso sin balancearte y baja despacio.",
+      "Curl martillo": "Como el curl, con las palmas mirándose entre sí.",
+      "Prensa de piernas": "Pies a la anchura de la cadera. Baja sin que se despegue la zona lumbar y empuja sin bloquear las rodillas. Goblet: mancuerna al pecho y siéntate hacia atrás.",
+      "Peso muerto rumano con mancuernas": "Rodillas algo flexionadas, lleva la cadera atrás con la espalda recta hasta notar la parte posterior del muslo, y sube.",
+      "Extensión de cuádriceps": "Rodillas alineadas con el eje de la máquina. Estira sin golpe y baja despacio. Zancada: paso largo y baja en vertical.",
+      "Curl femoral": "Flexiona las rodillas llevando los talones hacia los glúteos sin levantar la cadera. Puente: boca arriba, pies apoyados, sube la cadera.",
+      "Abductores": "Sentado y erguido, abre las piernas y vuelve despacio. Tumbado de lado: sube la pierna de arriba sin girar la cadera.",
+      "Elevación de gemelos": "De puntillas, sube del todo, para un segundo y baja hasta estirar.",
+      "Press de hombro en máquina": "Asas a la altura de los hombros. Empuja arriba sin arquear la espalda. Con mancuernas: sentado con respaldo.",
+      "Elevaciones laterales": "Peso ligero. Sube los brazos a los lados hasta la altura de los hombros, codos algo flexionados.",
+      "Pájaros en máquina": "Pecho apoyado, abre los brazos hacia atrás sin encoger los hombros. Con mancuernas: inclinado hacia delante, espalda recta.",
+      "Plancha": "Antebrazos en el suelo, codos bajo los hombros, cuerpo recto. Respira y para si se hunde la zona lumbar.",
+      "Dead bug": "Boca arriba, brazos al techo y rodillas a 90°. Estira brazo y pierna contrarios sin separar la zona lumbar del suelo."
+    };
+
+    const STORAGE_KEY = "diario-v1";
+    const TABS = ["Entreno", "Cardio", "Comidas", "Peso"];
+    let state = { log: [] };
+    let selectedTab = "Entreno";
+    let selectedDay = Object.keys(ROUTINES)[0];
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.log)) state = saved;
+    } catch (error) {
+      console.warn("No se pudieron leer los registros guardados.", error);
+    }
+
+    const byId = id => document.getElementById(id);
+    const today = () => {
+      const date = new Date();
+      return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    };
+    const escapeHtml = value => String(value).replace(/[&<>"]/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
+    })[char]);
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        byId("msg").textContent = "Guardado";
+      } catch (error) {
+        console.error("No se pudieron guardar los registros.", error);
+        byId("msg").textContent = "No se ha podido guardar. Comprueba el espacio disponible.";
+      }
+    }
+    function addEntry(tab, text) {
+      state.log.unshift({ t: tab, txt: text, f: today(), id: Date.now() + Math.random() });
+    }
+    function input(id, label, type = "number") {
+      return `<label>${label}<input id="${id}" type="${type}" min="0" step="any"></label>`;
+    }
+    function history(tab) {
+      const entries = state.log.filter(entry => entry.t === tab).slice(0, 30);
+      const list = entries.length
+        ? `<ul>${entries.map(entry => `<li><span><small>${entry.f.split("-").reverse().join("/")}</small><br>${escapeHtml(entry.txt)}</span><button data-delete="${entry.id}">Borrar</button></li>`).join("")}</ul>`
+        : "<p>Aún no hay nada. Guarda tu primer registro arriba.</p>";
+      return `<h2>Historial</h2>${list}`;
+    }
+    function lastWorkout(exercise) {
+      const entry = state.log.find(item => item.t === "Entreno" && item.txt.startsWith(`${exercise}:`));
+      return entry ? `Última vez: ${entry.txt.slice(exercise.length + 2)}` : "";
+    }
+    function render() {
+      const cutoff = new Date(Date.now() - 6 * 86400000);
+      const since = new Date(cutoff - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const trainingDays = new Set(state.log.filter(entry => entry.t === "Entreno" && entry.f >= since).map(entry => entry.f)).size;
+      byId("week").textContent = `Has entrenado fuerza ${trainingDays} de 4 días en la última semana.`;
+      byId("nav").innerHTML = TABS.map(tab =>
+        `<button aria-selected="${tab === selectedTab}" data-tab="${tab}">${tab}</button>`
+      ).join("");
+
+      let html = "";
+      if (selectedTab === "Entreno") {
+        html = `<select id="dia" aria-label="Día">${Object.keys(ROUTINES).map(day =>
+          `<option ${day === selectedDay ? "selected" : ""}>${day}</option>`
+        ).join("")}</select>`;
+        const exercises = ROUTINES[selectedDay];
+        html += exercises.length
+          ? `<p>Calienta 5-10 minutos. Elige un peso con el que te sobren 2-3 repeticiones. Cuando completes todas las series con buena técnica, sube un poco.</p>${exercises.map((exercise, index) => {
+              const [name, sets] = exercise.split("|");
+              const description = COACHING[name.split(" (")[0]] || "";
+              return `<div class="ex"><b>${name}</b> <small>${sets}<br>${escapeHtml(lastWorkout(name))}</small><details><summary>Cómo se hace</summary>${description}</details><div class="row"><input id="s${index}" type="number" min="0" placeholder="series" aria-label="Series"><input id="r${index}" type="number" min="0" placeholder="reps" aria-label="Repeticiones"><input id="k${index}" type="number" min="0" step="0.5" placeholder="kg" aria-label="Kilos"></div></div>`;
+            }).join("")}<button class="go" data-save>Guardar entreno</button>`
+          : "<p>Haz 30-40 minutos a un ritmo en el que puedas hablar, y apúntalo en Cardio.</p>";
+      }
+      if (selectedTab === "Cardio") {
+        html = input("a", "Actividad (cinta, bici, elíptica…)", "text")
+          + input("b", "Minutos") + input("c", "Pasos del día")
+          + '<button class="go" data-save>Guardar cardio</button>';
+      }
+      if (selectedTab === "Comidas") {
+        html = '<label>Momento<select id="a"><option>Desayuno</option><option>Comida</option><option>Merienda</option><option>Cena</option><option>Otro</option></select></label>'
+          + input("b", "Qué has comido", "text") + input("c", "Calorías (opcional)")
+          + '<button class="go" data-save>Guardar comida</button>';
+      }
+      if (selectedTab === "Peso") {
+        html = "<p>Opcional. Pésate en condiciones parecidas y fíjate en la tendencia de varias semanas, no en un día.</p>"
+          + input("a", "Peso (kg)") + input("b", "Cintura (cm, opcional)")
+          + '<button class="go" data-save>Guardar peso</button>';
+      }
+      byId("view").innerHTML = html + history(selectedTab);
+    }
+
+    document.addEventListener("change", event => {
+      if (event.target.id === "dia") {
+        selectedDay = event.target.value;
+        render();
+      }
+    });
+    document.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const value = id => byId(id) ? byId(id).value.trim() : "";
+      if (button.dataset.tab) {
+        selectedTab = button.dataset.tab;
+        byId("msg").textContent = "";
+        render();
+        return;
+      }
+      if (button.dataset.delete) {
+        if (!button.dataset.confirm) {
+          button.dataset.confirm = "true";
+          button.textContent = "¿Seguro?";
+          return;
+        }
+        state.log = state.log.filter(item => String(item.id) !== button.dataset.delete);
+        save();
+        render();
+        return;
+      }
+      if (!button.hasAttribute("data-save")) return;
+      const output = [];
+      if (selectedTab === "Entreno") {
+        ROUTINES[selectedDay].forEach((exercise, index) => {
+          const sets = value(`s${index}`);
+          const reps = value(`r${index}`);
+          const kilos = value(`k${index}`);
+          if (sets || reps || kilos) output.push(`${exercise.split("|")[0]}: ${sets || "?"}×${reps || "?"}${kilos ? ` con ${kilos} kg` : ""}`);
+        });
+      }
+      if (selectedTab === "Cardio") {
+        const parts = [value("a"), value("b") && `${value("b")} min`, value("c") && `${value("c")} pasos`].filter(Boolean);
+        if (parts.length) output.push(parts.join(", "));
+      }
+      if (selectedTab === "Comidas" && value("b")) {
+        output.push(`${value("a")}: ${value("b")}${value("c") ? ` (${value("c")} kcal)` : ""}`);
+      }
+      if (selectedTab === "Peso" && value("a")) {
+        output.push(`${value("a")} kg${value("b") ? `, cintura ${value("b")} cm` : ""}`);
+      }
+      if (!output.length) {
+        byId("msg").textContent = "Rellena algún campo antes de guardar.";
+        return;
+      }
+      output.reverse().forEach(text => addEntry(selectedTab, text));
+      save();
+      render();
+    });
+    render();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(error => {
+        console.error("No se pudo activar el modo sin conexión.", error);
+      });
+    }
+  </script>
+</body>
+</html>
